@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>波シミュレーション</title>
+  <style>
+    /* ===== 横揺れ・スクロール防止の設定 ===== */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      position: fixed;
+    }
+
+    /* ===== ロード画面のスタイル ===== */
+    #loading {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: white;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 99999;
+      transition: opacity 1s ease;
+    }
+    .logo-container {
+      position: relative;
+      display: inline-block;
+    }
+    #loading img {
+      width: 180px;
+      height: auto;
+      display: block;
+    }
+
+    .loading-text {
+      position: absolute;
+      right: 0;
+      bottom: -25px;
+      font-family: sans-serif;
+      font-size: 14px;
+      font-weight: bold;
+      color: #555;
+      letter-spacing: 1px;
+      animation: blink 1.2s infinite;
+    }
+
+    @keyframes blink {
+      0% { opacity: 1; }
+      50% { opacity: 0.1; }
+      100% { opacity: 1; }
+    }
+
+    #loading.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    ruby {
+      display: inline-table;
+      vertical-align: bottom;
+      border-spacing: 0;
+      line-height: 1;
+    }
+    rb { display: table-row-group; line-height: 1.4; }
+    rt {
+      display: table-header-group;
+      font-size: 0.6em;
+      line-height: 1.1;
+      text-align: center;
+      visibility: visible;
+    }
+    .no-ruby rt { visibility: hidden; }
+
+    #homeBtn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 9999;
+      text-decoration: none;
+      color: black;
+      min-width: 60px;
+      display: flex;
+      cursor: pointer;
+      pointer-events: auto !important;
+    }
+
+    #topUI { position: fixed; top:10px; left:50%; transform:translateX(-50%); display:flex; gap:12px; z-index:10; }
+    
+    #canvasWrapper { 
+      position: relative; 
+      width: 100%; 
+      max-width: 100vw; 
+      margin: 40px auto 0; 
+      overflow: hidden; 
+      display: flex;
+      justify-content: center;
+    }
+    
+    #canvas { display:block; background:white; border-bottom: 2px solid #ccc; cursor: ns-resize; touch-action: none; }
+
+    #mainPanel {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      width: 95%; max-width: 950px; background: rgba(255,255,255,0.98);
+      border: 2px solid black; border-radius: 16px; display: flex; flex-direction: column;
+      padding: 10px 15px; gap: 10px; z-index: 30; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+      box-sizing: border-box;
+    }
+
+    #panel-top { display: flex; justify-content: center; gap: 20px; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
+    #panel-bottom { display: flex; gap: 15px; align-items: stretch; }
+
+    .panel-section { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+    #section-left { flex: 0.8; border-right: 1px solid #eee; padding-right: 10px; }
+    #section-center { flex: 2.2; border-right: 1px solid #eee; padding: 0 10px; }
+    #section-right { flex: 1.2; padding-left: 10px; min-width: 180px; }
+
+    .ui-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+    .label-box { min-width: 65px; font-size: 12px; font-weight: bold; color: #444; text-align: right; }
+    .btn-pair { display: flex; gap: 5px; flex: 1; }
+    .ui-btn { padding: 6px 10px; border: 2px solid black; border-radius: 10px; background: white; cursor: pointer; font-size: 13px; display: flex; align-items: center; justify-content: center; transition: background 0.2s; box-sizing: border-box; }
+    .ui-btn.active { background: #cce !important; }
+
+    #btnReset { background: #f0f0f0; font-weight: bold; flex: 1; }
+
+    .slider-group { margin-bottom: 6px; }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 11px;
+      font-weight: bold;
+      color: #444;
+      margin-bottom: 2px;
+    }
+    .val-display {
+      display: inline-block;
+      width: 40px;
+      text-align: right;
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    #manualText {
+      font-size: 12px;
+      color: #444;
+      text-align: center;
+      border: 1px dashed #ccc;
+      padding: 10px 5px;
+      border-radius: 8px;
+      line-height: 2.2;
+      min-height: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    input[type="range"] { width: 100%; cursor: pointer; }
+    .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+    .modal-content { background-color: white; margin: 10% auto; padding: 20px; border: 2px solid black; border-radius: 15px; width: 70%; max-width: 500px; }
+    .close { float: right; font-size: 28px; cursor: pointer; }
+  </style>
+</head>
+<body>
+
+  <div id="loading">
+    <div class="logo-container">
+      <img src="SCOPEロゴ通常版-768x768.webp" alt="SCOPEロゴ">
+      <div class="loading-text">LOADING...</div>
+    </div>
+  </div>
+
+  <a href="index.html" id="homeBtn" class="ui-btn">ホーム</a>
+
+  <div id="topUI">
+    <div class="ui-btn active" id="btnTrans" onclick="setWaveType('trans')"><ruby><rb>横波</rb><rt>よこなみ</rt></ruby></div>
+    <div class="ui-btn" id="btnLong" onclick="setWaveType('long')"><ruby><rb>縦波</rb><rt>たてなみ</rt></ruby></div>
+  </div>
+
+  <div id="canvasWrapper"><canvas id="canvas"></canvas></div>
+
+  <div id="mainPanel">
+    <div id="panel-top">
+      <div class="ui-btn active" id="btnPlayPause" onclick="togglePlayPause()" style="min-width:100px;">▶ / ⏸</div>
+      <div class="ui-btn" id="btnSlow" onclick="toggleSlow()" style="min-width:100px;">スロー</div>
+    </div>
+    <div id="panel-bottom">
+      <div class="panel-section" id="section-left">
+        <div class="ui-btn" onclick="showModal('guide')"><ruby><rb>解説</rb><rt>かいせつ</rt></ruby></div>
+        <div class="ui-btn active" id="btnTheory" onclick="toggleTheoryBackground()"><ruby><rb>背景</rb><rt>はいけい</rt></ruby></div>
+      </div>
+      <div class="panel-section" id="section-center">
+        <div class="ui-row">
+          <div class="label-box"><ruby><rb>操作</rb><rt>そうさ</rt></ruby></div>
+          <div class="btn-pair">
+            <div class="ui-btn active" id="btnManual" onclick="setDrive('manual')" style="flex:1;"><ruby><rb>手動</rb><rt>しゅどう</rt></ruby></div>
+            <div class="ui-btn" id="btnAuto" onclick="setDrive('auto')" style="flex:1;"><ruby><rb>自動</rb><rt>じどう</rt></ruby></div>
+          </div>
+        </div>
+        <div class="ui-row">
+          <div class="label-box"><ruby><rb>端</rb><rt>はし</rt></ruby></div>
+          <div class="btn-pair">
+            <div class="ui-btn active" id="btnFixedEnd" onclick="setEnd('fixed')" style="flex:1;"><ruby><rb>固定端</rb><rt>こていたん</rt></ruby></div>
+            <div class="ui-btn" id="btnFreeEnd" onclick="setEnd('free')" style="flex:1;"><ruby><rb>自由端</rb><rt>じゆうたん</rt></ruby></div>
+          </div>
+        </div>
+        <div class="ui-row">
+          <div class="label-box"></div>
+          <div class="btn-pair">
+            <div class="ui-btn" id="btnReset" onclick="resetWave()">リセット</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel-section" id="section-right">
+        <div id="sliderArea" style="display:none;">
+          <div class="slider-group">
+            <div class="slider-label"><span><ruby><rb>振幅</rb><rt>しんぷく</rt></ruby></span><span id="ampDisplay" class="val-display">40</span></div>
+            <input type="range" min="10" max="60" value="40" id="ampSlider">
+          </div>
+          <div class="slider-group">
+            <div class="slider-label"><span><ruby><rb>周波数</rb><rt>しゅうはすう</rt></ruby></span><span id="freqDisplay" class="val-display">1.00</span></div>
+            <input type="range" min="0.5" max="3" step="0.01" value="1" id="freqSlider">
+          </div>
+        </div>
+        <div id="manualText"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="infoModal" class="modal">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal()">&times;</span>
+      <h3 id="modalTitle"></h3>
+      <p id="modalBody"></p>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener("load", () => {
+      setTimeout(() => {
+        document.getElementById("loading").classList.add("fade-out");
+      }, 1000);
+    });
+
+    function updateManualText() {
+      const target = document.getElementById("manualText");
+      const nr = (txt) => `<ruby class="no-ruby"><rb>${txt}</rb><rt>＿</rt></ruby>`;
+      if (waveType === "trans") {
+        target.innerHTML = `
+          <div><ruby><rb>赤</rb><rt>あか</rt></ruby>${nr('い')}<ruby><rb>点</rb><rt>てん</rt></ruby>${nr('をタッチして、')}</div>
+          <div><ruby><rb>自由</rb><rt>じゆう</rt></ruby>${nr('に')}<ruby><rb>波</rb><rt>なみ</rt></ruby>${nr('を')}<ruby><rb>描</rb><rt>えが</rt></ruby>${nr('いてみよう！')}</div>`;
+      } else {
+        target.innerHTML = `
+          <div><ruby><rb>青</rb><rt>あお</rt></ruby>${nr('い')}<ruby><rb>点</rb><rt>てん</rt></ruby>${nr('をタッチして、')}</div>
+          <div><ruby><rb>自由</rb><rt>じゆう</rt></ruby>${nr('に')}<ruby><rb>波</rb><rt>なみ</rt></ruby>${nr('を')}<ruby><rb>描</rb><rt>えが</rt></ruby>${nr('いてみよう！')}</div>`;
+      }
+    }
+
+    const imgSky = new Image(); imgSky.src = "sky.png";
+    const imgSea = new Image(); imgSea.src = "sea.png";
+    const imgMusical = new Image(); imgMusical.src = "musical.png";
+    const imgPlay = new Image(); imgPlay.src = "play.png";
+    const imgNote = new Image(); imgNote.src = "note.png";
+
+    const SKY_IMG_HEIGHT = 500, SEA_IMG_HEIGHT = 500, MUSICAL_IMG_HEIGHT = 400, BG_X_OFFSET = 15;
+
+    let showBackground = true, driveType = "manual", playing = true;
+    const canvas = document.getElementById("canvas"), ctx = canvas.getContext("2d");
+    const ampSlider = document.getElementById("ampSlider"), freqSlider = document.getElementById("freqSlider");
+    const ampDisplay = document.getElementById("ampDisplay"), freqDisplay = document.getElementById("freqDisplay");
+
+    let waveType = "trans", endType = "fixed";
+    let margin = 70, canvasWidth, canvasHeight, N = 240;
+    let y = new Array(N).fill(0), v = new Array(N).fill(0), dragging = false;
+    const damping = 0.998, c = 2.0;
+
+    let currentSpeedScale = 1.0, theta = 0, currentAmp = 40, currentFreq = 1.0, currentOmega = 2*Math.PI*currentFreq;
+    let pendingAmp = 40, pendingFreq = 1.0, hasPending = false;
+    let speedRamp = { active:false, start:1.0, end:1.0, elapsed:0, duration:0.35 };
+    let ampRamp = { active:false, startAmp:40, endAmp:40, progress:0, durationSec:1 };
+    let accel = { active:false, targetOmega:currentOmega, accelValue:0, timeLeft:0 };
+    let driverTarget = 0, manualInertiaVel = 0, manualRawTarget = 0, manualFilteredTarget = 0;
+    const manualTau = 0.015;
+
+    function lerp(a,b,t){ return a + (b-a)*t; }
+    function smoothstep(t){ return t<=0?0:t>=1?1:t*t*(3-2*t); }
+    function resizeCanvas(){ 
+        canvasWidth = window.innerWidth * 0.95; 
+        canvasHeight = window.innerHeight - 300; 
+        canvas.width = canvasWidth; 
+        canvas.height = canvasHeight; 
+    }
+    window.addEventListener("resize", resizeCanvas); resizeCanvas();
+
+    function resetWave(){
+      for(let i=0;i<N;i++){ y[i]=0; v[i]=0; }
+      theta = 0; currentAmp = pendingAmp = parseFloat(ampSlider.value);
+      currentFreq = pendingFreq = parseFloat(freqSlider.value); currentOmega = 2*Math.PI*currentFreq;
+      ampRamp.active = false; hasPending = false; accel.active = false;
+      driverTarget = 0; manualInertiaVel = 0; manualRawTarget = 0; manualFilteredTarget = 0;
+      window.noteTime = 0;
+    }
+
+    function toggleTheoryBackground() { showBackground = !showBackground; document.getElementById("btnTheory").classList.toggle("active", showBackground); }
+    function showModal(type) { if(type !== 'guide') return; document.getElementById("modalTitle").innerText = "解説"; document.getElementById("modalBody").innerHTML = "波の伝播シミュレーションです。<br>背景ボタンで物理イメージを表示・非表示できます。"; document.getElementById("infoModal").style.display = "block"; }
+    function closeModal() { document.getElementById("infoModal").style.display = "none"; }
+
+    function setWaveType(type){
+      waveType = type;
+      resetWave();
+      document.getElementById("btnTrans").classList.toggle("active", type==="trans");
+      document.getElementById("btnLong").classList.toggle("active", type==="long");
+      updateManualText();
+    }
+
+    function setDrive(type){
+      if(type === "manual" && driveType === "auto") manualInertiaVel = currentAmp * currentOmega * Math.cos(theta); else manualInertiaVel = 0;
+      manualRawTarget = y[0]; manualFilteredTarget = y[0]; driverTarget = y[0];
+      driveType = type;
+      document.getElementById("btnManual").classList.toggle("active", type==="manual"); document.getElementById("btnAuto").classList.toggle("active", type==="auto");
+      document.getElementById("sliderArea").style.display = (type==="manual"?"none":"block");
+      document.getElementById("manualText").style.display = (type==="manual"?"block":"none");
+      updateManualText();
+    }
+    function setEnd(type){ endType = type; document.getElementById("btnFixedEnd").classList.toggle("active", type==="fixed"); document.getElementById("btnFreeEnd").classList.toggle("active", type==="free"); }
+
+    function handlePointer(e) {
+      if(driveType !== "manual") return;
+      const rect = canvas.getBoundingClientRect();
+      const clientX = (e.touches ? e.touches[0].clientX : e.clientX);
+      const clientY = (e.touches ? e.touches[0].clientY : e.clientY);
+      const cx = clientX - rect.left;
+      const cy = clientY - rect.top;
+      const limit = 60;
+      if (waveType === "trans") {
+        manualRawTarget = Math.max(-limit, Math.min(limit, cy - canvas.height/2));
+      } else {
+        manualRawTarget = Math.max(-limit, Math.min(limit, cx - margin));
+      }
+    }
+
+    canvas.addEventListener("mousedown", e => { dragging = true; handlePointer(e); manualFilteredTarget = manualRawTarget; manualInertiaVel = 0; });
+    window.addEventListener("mousemove", e => { if(dragging) handlePointer(e); });
+    window.addEventListener("mouseup", () => dragging = false);
+    canvas.addEventListener("touchstart", e => { 
+      e.preventDefault(); 
+      dragging = true; 
+      handlePointer(e); 
+      manualFilteredTarget = manualRawTarget; 
+      manualInertiaVel = 0; 
+    }, {passive:false});
+    canvas.addEventListener("touchmove", e => { 
+      e.preventDefault(); 
+      if(dragging) handlePointer(e); 
+    }, {passive:false});
+    canvas.addEventListener("touchend", () => dragging = false);
+
+    ampSlider.oninput = ()=>{ ampDisplay.textContent = ampSlider.value; pendingAmp = parseFloat(ampSlider.value); hasPending = true; };
+    freqSlider.oninput = ()=>{ freqDisplay.textContent = Number(freqSlider.value).toFixed(2); pendingFreq = parseFloat(freqSlider.value); hasPending = true; };
+    function togglePlayPause(){ playing = !playing; document.getElementById("btnPlayPause").classList.toggle("active", playing); }
+    function toggleSlow(){
+      let isCurrentlySlow = (speedRamp.active ? speedRamp.end < 1.0 : currentSpeedScale < 1.0);
+      let nextSlow = !isCurrentlySlow;
+      document.getElementById("btnSlow").classList.toggle("active", nextSlow);
+      speedRamp = { active:true, start:currentSpeedScale, end:nextSlow?0.25:1.0, elapsed:0, duration:0.35 };
+    }
+
+    function update(){
+      if(!playing) return;
+      const frameBaseSec = 0.016;
+      if(speedRamp.active){
+        speedRamp.elapsed += frameBaseSec;
+        let tr = Math.min(1, speedRamp.elapsed / speedRamp.duration);
+        currentSpeedScale = lerp(speedRamp.start, speedRamp.end, smoothstep(tr));
+        if(tr >= 1){ currentSpeedScale = speedRamp.end; speedRamp.active = false; }
+      }
+      const deltaRealSec = frameBaseSec * currentSpeedScale;
+      if(accel.active){ if(deltaRealSec >= accel.timeLeft){ currentOmega = accel.targetOmega; accel.active = false; } else { currentOmega += accel.accelValue * deltaRealSec; accel.timeLeft -= deltaRealSec; } }
+      theta += currentOmega * deltaRealSec;
+      if(hasPending){
+        const newOmega = 2*Math.PI*pendingFreq; const accelDuration = 1 / pendingFreq;
+        accel = { active:true, targetOmega:newOmega, timeLeft:accelDuration, accelValue:(newOmega - currentOmega) / accelDuration };
+        ampRamp = { active:true, startAmp:40, endAmp:pendingAmp, progress:0, durationSec:accelDuration }; hasPending = false;
+      }
+      if(ampRamp.active){ ampRamp.progress += deltaRealSec / ampRamp.durationSec; currentAmp = lerp(ampRamp.startAmp, ampRamp.endAmp, smoothstep(Math.min(1, ampRamp.progress))); if(ampRamp.progress >= 1) ampRamp.active = false; }
+
+      if(driveType === "auto") driverTarget += (currentAmp * Math.sin(theta) - driverTarget) * (1 - Math.exp(-deltaRealSec / 0.04));
+      else if(dragging){ manualFilteredTarget += (manualRawTarget - manualFilteredTarget) * (1 - Math.exp(-deltaRealSec / manualTau)); driverTarget = manualFilteredTarget; }
+      else { if (Math.abs(driverTarget) > 0.01 || Math.abs(manualInertiaVel) > 0.1) { manualInertiaVel += (-150 * driverTarget) * deltaRealSec; manualInertiaVel *= Math.pow(0.45, deltaRealSec * 60); driverTarget += manualInertiaVel * deltaRealSec; } else { driverTarget = 0; } }
+
+      y[0] = driverTarget;
+      const phDt = 0.5 * currentSpeedScale;
+      for(let i=1;i<N-1;i++){ v[i] += c*c*(y[i+1] + y[i-1] - 2*y[i]) * phDt; v[i] *= damping; }
+      for(let i=1;i<N-1;i++) y[i] += v[i] * phDt;
+
+      if(endType === "fixed"){ y[N-1] = 0; v[N-1] = 0; } else { y[N-1] = y[N-2]; v[N-1] = v[N-2]; }
+    }
+
+    function draw(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const waveAreaWidth = canvas.width - (margin * 2), centerY = canvas.height / 2;
+
+      if (waveType === "trans") {
+        if(driveType === "manual") {
+          const rx = margin - 35, ry = centerY - 60, rw = 12, rh = 120;
+          ctx.fillStyle = "rgba(0,0,0,0.05)"; ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 1.5; ctx.beginPath();
+          ctx.moveTo(rx+rw/2, ry+10); ctx.lineTo(rx+rw/2, ry+rh-10);
+          ctx.moveTo(rx+rw/2-4, ry+14); ctx.lineTo(rx+rw/2, ry+10); ctx.lineTo(rx+rw/2+4, ry+14);
+          ctx.moveTo(rx+rw/2-4, ry+rh-14); ctx.lineTo(rx+rw/2, ry+rh-10); ctx.lineTo(rx+rw/2+4, ry+rh-14);
+          ctx.stroke();
+        }
+        if (showBackground) {
+          const bgX = margin + BG_X_OFFSET, bgW = waveAreaWidth - BG_X_OFFSET;
+          ctx.save(); ctx.beginPath(); ctx.moveTo(bgX, canvas.height);
+          for(let i=0; i<N; i++){ let px = margin + i * waveAreaWidth / (N-1); if(px >= bgX) ctx.lineTo(px, centerY + y[i]); }
+          ctx.lineTo(margin + waveAreaWidth, canvas.height); ctx.clip();
+          ctx.drawImage(imgSea, bgX, (centerY - SEA_IMG_HEIGHT/2) + 50, bgW, SEA_IMG_HEIGHT); ctx.restore();
+          ctx.save(); ctx.beginPath(); ctx.moveTo(bgX, 0);
+          for(let i=0; i<N; i++){ let px = margin + i * waveAreaWidth / (N-1); if(px >= bgX) ctx.lineTo(px, centerY + y[i]); }
+          ctx.lineTo(margin + waveAreaWidth, 0); ctx.clip();
+          ctx.drawImage(imgSky, bgX, (centerY - SKY_IMG_HEIGHT/2) - 50, bgW, SKY_IMG_HEIGHT); ctx.restore();
+        }
+        ctx.beginPath(); for(let i=0;i<N;i++) ctx.lineTo(margin + i*waveAreaWidth/(N-1), centerY + y[i]);
+        ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = "red"; ctx.beginPath(); ctx.arc(margin, centerY + y[0], 6, 0, Math.PI*2); ctx.fill();
+
+      } else {
+        const h = 24, limit = 60, sliceW = waveAreaWidth / (N - 1);
+        if(driveType === "manual") {
+          const rx = margin - limit, ry = centerY - 35, rw = limit * 2, rh = 12;
+          ctx.fillStyle = "rgba(0,0,0,0.05)"; ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeStyle = "rgba(0,0,0,0.2)"; ctx.lineWidth = 1.5; ctx.beginPath();
+          ctx.moveTo(rx+10, ry+rh/2); ctx.lineTo(rx+rw-10, ry+rh/2);
+          ctx.moveTo(rx+14, ry+rh/2-4); ctx.lineTo(rx+10, ry+rh/2); ctx.lineTo(rx+14, ry+rh/2+4);
+          ctx.moveTo(rx+rw-14, ry+rh/2-4); ctx.lineTo(rx+rw-10, ry+rh/2); ctx.lineTo(rx+rw-14, ry+rh/2+4);
+          ctx.stroke();
+        }
+
+        if (showBackground) {
+          ctx.save(); ctx.globalAlpha = 0.5;
+          ctx.drawImage(imgMusical, margin + limit, centerY - MUSICAL_IMG_HEIGHT/2, waveAreaWidth - limit, MUSICAL_IMG_HEIGHT);
+          ctx.restore();
+
+          const playW = 150, playH = 150, playX = margin + limit + 25, playY = centerY + 40;
+          ctx.save(); ctx.globalAlpha = 1.0;
+          ctx.drawImage(imgPlay, playX, playY, playW, playH);
+          ctx.restore();
+
+          const noteW = 120, noteH = 120, noteX = playX + 150, noteY = centerY + 40;
+          if (window.noteTime === undefined) window.noteTime = 0;
+          const isMoving = Math.abs(y[0]) > 0.1;
+          if (playing && isMoving) {
+            window.noteTime += 0.04 * currentSpeedScale;
+          }
+          let progress = isMoving ? (Math.sin(window.noteTime - Math.PI/2) + 1) / 2 : 0;
+          if (progress > 0) {
+            ctx.save(); ctx.globalAlpha = progress;
+            let noteCanvas = document.createElement('canvas');
+            noteCanvas.width = noteW; noteCanvas.height = noteH;
+            let nctx = noteCanvas.getContext('2d');
+            nctx.drawImage(imgNote, 0, 0, noteW, noteH);
+            nctx.globalCompositeOperation = 'destination-in';
+            let grad = nctx.createLinearGradient(0, 0, noteW, 0);
+            grad.addColorStop(Math.max(0, progress * 1.5 - 0.5), "rgba(0,0,0,1)");
+            grad.addColorStop(Math.min(1, progress * 1.5), "rgba(0,0,0,0)");
+            nctx.fillStyle = grad; nctx.fillRect(0, 0, noteW, noteH);
+            ctx.drawImage(noteCanvas, noteX, noteY); ctx.restore();
+          }
+        }
+        for (let i = 0; i < N - 1; i++) {
+          const dx = ((i + 1) * sliceW + y[i + 1]) - (i * sliceW + y[i]);
+          const compression = sliceW / dx;
+          let gray, alpha;
+          if (compression >= 1.0) {
+            let weight = Math.min(1.0, (compression - 1.0) * 3.0);
+            weight = Math.pow(weight, 0.8);
+            gray = Math.floor(180 - weight * 100); alpha = weight * 0.35;
+          } else {
+            let weight = Math.min(1.0, (1.0 - compression) * 3.0);
+            weight = Math.pow(weight, 0.8);
+            gray = Math.floor(230 + weight * 25); alpha = weight * 0.15;
+          }
+          ctx.fillStyle = `rgba(${gray}, ${gray}, ${gray}, ${alpha})`;
+          ctx.fillRect(margin + i * sliceW + y[i], centerY - h/2, (sliceW + (y[i+1]-y[i])) + 1, h);
+        }
+        ctx.fillStyle = "#112244";
+        for (let i = 0; i < N; i += 2) {
+          const px = margin + i * waveAreaWidth / (N - 1) + y[i];
+          ctx.beginPath(); ctx.arc(px, centerY, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#007bff"; ctx.beginPath(); ctx.arc(margin + y[0], centerY, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "white"; ctx.lineWidth = 2; ctx.stroke();
+        if(endType === "fixed"){ ctx.fillStyle = "#aaa"; ctx.fillRect(margin + waveAreaWidth, centerY - 40, 4, 80); }
+      }
+    }
+
+    function loop(){ update(); draw(); requestAnimationFrame(loop); }
+    updateManualText();
+    resetWave(); requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

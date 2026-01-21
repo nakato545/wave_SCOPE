@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>波の伝わり方 </title>
+
+<style>
+/* ===== 全体 ===== */
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  overflow: hidden;
+}
+
+/* ===== 背景 ===== */
+body {
+  background-color: #eef;
+  background-image: url("background.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ===== ふりがな ===== */
+ruby { ruby-position: over; }
+rt { font-size: 0.5em; }
+
+
+
+/* ===== 中央表示 ===== */
+.container {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -45%);
+  display: flex; flex-direction: column; align-items: center;
+}
+
+/* ===== タイトル ===== */
+.title { font-size: 32px; margin-bottom: 40px; font-weight: bold; }
+
+/* ===== モードボタン ===== */
+.mode-button {
+  width: 260px; padding: 16px; margin: 16px 0;
+  border: 2px solid black; border-radius: 20px;
+  background-color: white; font-size: 18px; text-align: center;
+  cursor: pointer; transition: 0.2s;
+}
+.mode-button:hover { background-color: #d0d0d0; transform: scale(1.05); }
+
+/* ===== フッターリンク ===== */
+.footer-link {
+  position: fixed; right: 12px; bottom: 12px;
+  padding: 8px 14px; border: 2px solid black; border-radius: 14px;
+  background: white; font-size: 12px; line-height: 1.4;
+}
+.footer-link a { display: block; color: black; text-decoration: none; }
+.footer-link:hover { background-color: #d0d0d0; }
+
+/* ===== ロード画面 ===== */
+#loading {
+  position: fixed; inset: 0; background: rgba(255,255,255,0.8);
+  backdrop-filter: blur(10px); display: flex; justify-content: center;
+  align-items: center; z-index: 9999; transition: opacity 1s ease;
+}
+#loading.fade-out { opacity: 0; pointer-events: none; }
+#loading img { width: 120px; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+  <img src="SCOPEロゴ通常版-768x768.webp" alt="SCOPEロゴ">
+</div>
+
+<div class="home-button" onclick="location.reload()">
+  ホーム
+</div>
+
+<div class="container" id="content">
+  <div class="title">
+    <ruby>波<rt>なみ</rt></ruby>の
+    <ruby>伝<rt>つた</rt></ruby>わり
+    <ruby>方<rt>かた</rt></ruby>
+  </div>
+
+  <div class="mode-button" onclick="location.href='wave.html'">
+    <ruby>波<rt>なみ</rt>を<ruby>観察<rt>かんさつ</rt>する</div>
+
+  <div class="mode-button" onclick="location.href='interference.html'">
+    <ruby>波<rt>なみ</rt></ruby>の<ruby>重<rt>かさ</rt></ruby>なりを<ruby>観察<rt>かんさつ</rt>する </div>
+
+  <div class="mode-button" onclick="location.href='super.html'">
+    準備中</div>
+</div>
+
+<div class="footer-link">
+  <a href="https://tus-scope.tokyo/" target="_blank">
+    ホームページ：<br>
+    東京理科大 理科教育サークル SCOPE
+  </a>
+</div>
+
+<script>
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    document.getElementById("loading").classList.add("fade-out");
+  }, 1000);
+});
+</script>
+</body>
+</html>
